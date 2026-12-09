@@ -6,6 +6,12 @@
 // SK6812 RGBW requires a dedicated 4-channel output configuration.
 #define LED_CHIPSET WS2812B
 #define LED_PIN 18
+
+// 0 = WS2812B/SK6812 addressable LEDs; 1 = three separate LEDs (green/yellow/red).
+#define LED_OUTPUT_DISCRETE 0
+#define LED_GREEN_PIN 25
+#define LED_YELLOW_PIN 26
+#define LED_RED_PIN 27
 #define LED_COUNT 8
 #define LED_BRIGHTNESS 80
 
