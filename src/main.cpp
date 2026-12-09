@@ -219,9 +219,11 @@ void writeDiscreteLeds(const CRGB& c) {
   const bool isGreen = c.g > c.r && c.g > c.b && c.g > 80;
   const bool isYellow = c.r > 100 && c.g > 70 && c.b < 100;
   const bool isOff = c == CRGB::Black;
-  digitalWrite(LED_GREEN_PIN, isGreen ? HIGH : LOW);
-  digitalWrite(LED_YELLOW_PIN, isYellow ? HIGH : LOW);
-  digitalWrite(LED_RED_PIN, (!isGreen && !isYellow && !isOff) ? HIGH : LOW);
+  const bool isWhite = c.r > 180 && c.g > 180 && c.b > 180;
+  const uint8_t level = (brightnessPct * 255 + 50) / 100;
+  analogWrite(LED_GREEN_PIN, (isGreen || isWhite) ? level : 0);
+  analogWrite(LED_YELLOW_PIN, (isYellow || isWhite) ? level : 0);
+  analogWrite(LED_RED_PIN, ((!isGreen && !isYellow && !isOff) || isWhite) ? level : 0);
 }
 
 void showColor(const CRGB& c) {
