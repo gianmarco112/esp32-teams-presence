@@ -199,40 +199,36 @@ bool httpsRequest(const String& url, const String& method,
   return status > 0;
 }
 
+bool discreteOutput = LED_OUTPUT_DISCRETE != 0;
+
 void writeDiscreteLeds(const CRGB& c) {
-#if LED_OUTPUT_DISCRETE
-  // Three independent, common-cathode LEDs. Presence is reduced to the
-  // nearest traffic-light colour; no addressable LED protocol is used.
-  const bool green = c.g > c.r && c.g > c.b && c.g > 80;
-  const bool yellow = c.r > 100 && c.g > 70 && c.b < 100;
-  const bool all = c.r > 180 && c.g > 180 && c.b > 180;
-  digitalWrite(LED_GREEN_PIN, (green || all) ? HIGH : LOW);
-  digitalWrite(LED_YELLOW_PIN, (yellow || all) ? HIGH : LOW);
-  digitalWrite(LED_RED_PIN, ((!green && !yellow && (c.r > 60 || c.b > 60)) || all) ? HIGH : LOW);
-#else
-  (void)c;
-#endif
+  const bool isGreen = c.g > c.r && c.g > c.b && c.g > 80;
+  const bool isYellow = c.r > 100 && c.g > 70 && c.b < 100;
+  const bool isOff = c == CRGB::Black;
+  digitalWrite(LED_GREEN_PIN, isGreen ? HIGH : LOW);
+  digitalWrite(LED_YELLOW_PIN, isYellow ? HIGH : LOW);
+  digitalWrite(LED_RED_PIN, (!isGreen && !isYellow && !isOff) ? HIGH : LOW);
 }
 
 void showColor(const CRGB& c) {
   ledRenderer.stop();
-#if LED_OUTPUT_DISCRETE
-  writeDiscreteLeds(c);
-#else
+  if (discreteOutput) {
+    writeDiscreteLeds(c);
+    return;
+  }
   fill_solid(leds, LED_MAX_COUNT, CRGB::Black);
   fill_solid(leds, activeLeds, c);
   FastLED.show();
-#endif
 }
 
 void showPresenceColor(const CRGB& c) {
-#if LED_OUTPUT_DISCRETE
-  writeDiscreteLeds(c);
-#else
+  if (discreteOutput) {
+    writeDiscreteLeds(c);
+    return;
+  }
   ledRenderer.start(c, ledEffect, ledGeometry, matrixWidth, matrixHeight, matrixSerpentine);
   ledRenderer.renderNow(millis());
   FastLED.show();
-#endif
 }
 
 void setLedPattern(const LedPhase* phases, size_t count, const char* description) {
@@ -260,9 +256,7 @@ void updateLedPattern() {
     }
     return;
   }
-  #if !LED_OUTPUT_DISCRETE
-  if (ledRenderer.update(millis())) FastLED.show();
-  #endif
+  if (!discreteOutput && ledRenderer.update(millis())) FastLED.show();
 }
 
 // A manual state locks normal presence indications. Boot and Wi-Fi diagnostics bypass that lock.
@@ -342,8 +336,9 @@ String settingsFormHtml() {
   String html = F(
     "<section class='card section'><div class='section-heading'>"
     "<span class='section-icon'>LED</span><span class='summary-copy'><strong>Illuminazione e dispositivo</strong>"
-    "<small>Personalizza il comportamento della striscia LED</small></span></div>"
+    "<small>Configura il tipo di indicatore e il comportamento luminoso</small></span></div>"
     "<div class='section-body'><form method='post' action='/settings' class='form-grid'>"
+    "<div class='field full'><label>Hardware LED</label><select name='output'><option value='strip'"+String(discreteOutput ? "" : " selected")+">Striscia WS2812B / SK6812</option><option value='discrete'"+String(discreteOutput ? " selected" : "")+">Mini semaforo · 3 LED singoli</option></select><p class='field-note'>La scelta viene salvata nell'ESP32. Per usare il mini semaforo collega i LED ai GPIO configurati in config.h.example.</p></div>"
     "<div class='field'><label>Numero di LED</label><input type='number' name='leds' min='1' max='"
   );
   html += String(LED_MAX_COUNT) + "' value='" + String(activeLeds) + "'>";
@@ -397,8 +392,7 @@ String pageHtml() {
   html += F("<!doctype html><html lang='it'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta name='theme-color' content='#0b1020'>");
-  // Refresh only during the Device Code flow so the displayed code remains current.
-  if (deviceLoginPending) html += F("<meta http-equiv='refresh' content='5'>");
+  // Refresh only during the Device Code flow so the displayed code remains current.  if (deviceLoginPending) html += F("<meta http-equiv='refresh' content='5'>");
   html += F("<title>Teams Presence · ESP32</title><style>"
     ":root{color-scheme:dark;--bg:#0b1020;--surface:#121b2d;--surface2:#18243a;--line:rgba(160,180,220,.14);"
     "--text:#edf3ff;--muted:#91a1bc;--blue:#6c8cff;--green:#38d99a;--amber:#f5bb58;--red:#ff7185}"
@@ -662,6 +656,16 @@ void handleSettingsRedirect() {
 }
 
 void handleSettingsSave() {
+  if (server.hasArg("output")) {
+    const bool requestedDiscrete = server.arg("output") == "discrete";
+    if (requestedDiscrete != discreteOutput) {
+      discreteOutput = requestedDiscrete;
+      prefs.putBool("discrete", discreteOutput);
+      ledRenderer.stop();
+      writeDiscreteLeds(CRGB::Black);
+    }
+  }
+
   if (server.hasArg("leds")) {
     activeLeds = constrain(server.arg("leds").toInt(), 1, LED_MAX_COUNT);
     prefs.putUShort("leds", activeLeds);
@@ -719,9 +723,14 @@ void handleSettingsSave() {
   if (manualState.length()) {
     applyManualState();
   } else if (graphReady) {
-    lastPresencePoll = 0;  // refresh LEDs on the next loop
+    lastPresencePoll = 0;
     pollPresence();
-  } else {    showColor(CRGB::Black);
+  } else if (wifiReady) {
+    setLedPattern(WAITING_MICROSOFT_PATTERN,
+                  sizeof(WAITING_MICROSOFT_PATTERN) / sizeof(WAITING_MICROSOFT_PATTERN[0]),
+                  "Waiting for Microsoft setup/login");
+  } else {
+    showColor(CRGB::Black);
   }
   server.sendHeader("Location", "/");
   server.send(303);
@@ -797,8 +806,7 @@ void pollDeviceCode() {
     if (!manualState.length()) {
       setLedPattern(WAITING_MICROSOFT_PATTERN,
                     sizeof(WAITING_MICROSOFT_PATTERN) / sizeof(WAITING_MICROSOFT_PATTERN[0]),
-                    "Microsoft login required: slow blue pulse");
-    }
+                    "Microsoft login required: slow blue pulse");    }
     return;
   }
 
@@ -1197,8 +1205,7 @@ bool performOtaUpdate(String& error) {
   char actualSha[65];
   for (size_t i = 0; i < sizeof(digest); i++) {
     snprintf(actualSha + (i * 2), 3, "%02x", digest[i]);
-  }
-  actualSha[64] = '\0';
+  }  actualSha[64] = '\0';
   if (expectedSha != String(actualSha)) {
     Update.abort();
     error = "SHA-256 non corrispondente: firmware rifiutato.";
@@ -1332,16 +1339,14 @@ void setup() {
                              PRESENCE_POLL_MIN_S, PRESENCE_POLL_MAX_S) * 1000UL;
   manualState = prefs.getString("manual", "");
 
-  #if LED_OUTPUT_DISCRETE
+  FastLED.addLeds<LED_CHIPSET, LED_PIN, GRB>(leds, LED_MAX_COUNT);
   pinMode(LED_GREEN_PIN, OUTPUT);
   pinMode(LED_YELLOW_PIN, OUTPUT);
   pinMode(LED_RED_PIN, OUTPUT);
   digitalWrite(LED_GREEN_PIN, LOW);
   digitalWrite(LED_YELLOW_PIN, LOW);
   digitalWrite(LED_RED_PIN, LOW);
-  #else
-  FastLED.addLeds<LED_CHIPSET, LED_PIN, GRB>(leds, LED_MAX_COUNT);
-  #endif
+  discreteOutput = prefs.getBool("discrete", LED_OUTPUT_DISCRETE != 0);
   brightnessPct = constrain(prefs.getUChar("bright", brightnessPct), 1, 100);
   FastLED.setBrightness((brightnessPct * 255 + 50) / 100);
   ledGeometry = (LedGeometry)constrain(prefs.getUChar("geometry", 0), 0, 2);
