@@ -338,7 +338,12 @@ String settingsFormHtml() {
     "<span class='section-icon'>LED</span><span class='summary-copy'><strong>Illuminazione e dispositivo</strong>"
     "<small>Configura il tipo di indicatore e il comportamento luminoso</small></span></div>"
     "<div class='section-body'><form method='post' action='/settings' class='form-grid'>"
-    "<div class='field full'><label>Hardware LED</label><select name='output'><option value='strip'"+String(discreteOutput ? "" : " selected")+">Striscia WS2812B / SK6812</option><option value='discrete'"+String(discreteOutput ? " selected" : "")+">Mini semaforo · 3 LED singoli</option></select><p class='field-note'>La scelta viene salvata nell'ESP32. Per usare il mini semaforo collega i LED ai GPIO configurati in config.h.example.</p></div>"
+    "<div class='field full'><label>Hardware LED</label><select name='output'>"
+  );
+  html += discreteOutput
+    ? F("<option value='strip'>Striscia WS2812B / SK6812</option><option value='discrete' selected>Mini semaforo · 3 LED singoli</option>")
+    : F("<option value='strip' selected>Striscia WS2812B / SK6812</option><option value='discrete'>Mini semaforo · 3 LED singoli</option>");
+  html += F("</select><p class='field-note'>La scelta viene salvata nell'ESP32. Per usare il mini semaforo collega i LED ai GPIO configurati in config.h.example.</p></div>"
     "<div class='field'><label>Numero di LED</label><input type='number' name='leds' min='1' max='"
   );
   html += String(LED_MAX_COUNT) + "' value='" + String(activeLeds) + "'>";
