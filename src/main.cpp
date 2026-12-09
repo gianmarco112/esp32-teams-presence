@@ -199,17 +199,40 @@ bool httpsRequest(const String& url, const String& method,
   return status > 0;
 }
 
+void writeDiscreteLeds(const CRGB& c) {
+#if LED_OUTPUT_DISCRETE
+  // Three independent, common-cathode LEDs. Presence is reduced to the
+  // nearest traffic-light colour; no addressable LED protocol is used.
+  const bool green = c.g > c.r && c.g > c.b && c.g > 80;
+  const bool yellow = c.r > 100 && c.g > 70 && c.b < 100;
+  const bool all = c.r > 180 && c.g > 180 && c.b > 180;
+  digitalWrite(LED_GREEN_PIN, (green || all) ? HIGH : LOW);
+  digitalWrite(LED_YELLOW_PIN, (yellow || all) ? HIGH : LOW);
+  digitalWrite(LED_RED_PIN, ((!green && !yellow && (c.r > 60 || c.b > 60)) || all) ? HIGH : LOW);
+#else
+  (void)c;
+#endif
+}
+
 void showColor(const CRGB& c) {
   ledRenderer.stop();
+#if LED_OUTPUT_DISCRETE
+  writeDiscreteLeds(c);
+#else
   fill_solid(leds, LED_MAX_COUNT, CRGB::Black);
   fill_solid(leds, activeLeds, c);
   FastLED.show();
+#endif
 }
 
 void showPresenceColor(const CRGB& c) {
+#if LED_OUTPUT_DISCRETE
+  writeDiscreteLeds(c);
+#else
   ledRenderer.start(c, ledEffect, ledGeometry, matrixWidth, matrixHeight, matrixSerpentine);
   ledRenderer.renderNow(millis());
   FastLED.show();
+#endif
 }
 
 void setLedPattern(const LedPhase* phases, size_t count, const char* description) {
@@ -237,7 +260,9 @@ void updateLedPattern() {
     }
     return;
   }
+  #if !LED_OUTPUT_DISCRETE
   if (ledRenderer.update(millis())) FastLED.show();
+  #endif
 }
 
 // A manual state locks normal presence indications. Boot and Wi-Fi diagnostics bypass that lock.
@@ -347,8 +372,7 @@ String settingsFormHtml() {
   }
   html += F("</select></div><div class='field'><label>Animazione</label><select name='effect'>");
   const char* effectNames[] = {"static", "pulse", "rainbow", "wave", "comet", "rotation", "radar"};
-  const char* effectLabels[] = {"Colore fisso", "Pulse / Respiro", "Rainbow", "Onda", "Cometa", "Rotazione", "Radar"};
-  for (uint8_t i = 0; i < 7; i++) {
+  const char* effectLabels[] = {"Colore fisso", "Pulse / Respiro", "Rainbow", "Onda", "Cometa", "Rotazione", "Radar"};  for (uint8_t i = 0; i < 7; i++) {
     html += "<option value='" + String(effectNames[i]) + "'";
     if ((uint8_t)ledEffect == i) html += " selected";
     html += ">" + String(effectLabels[i]) + "</option>";
@@ -697,8 +721,7 @@ void handleSettingsSave() {
   } else if (graphReady) {
     lastPresencePoll = 0;  // refresh LEDs on the next loop
     pollPresence();
-  } else {
-    showColor(CRGB::Black);
+  } else {    showColor(CRGB::Black);
   }
   server.sendHeader("Location", "/");
   server.send(303);
@@ -1047,8 +1070,7 @@ void handleOtaCheck() {
   result["channel"] = manifest["channel"] | "stable";
   result["size"] = manifest["size"] | 0U;
   result["message"] = available ? "È disponibile un nuovo firmware." : "Il firmware è già aggiornato.";
-  String payload;
-  serializeJson(result, payload);
+  String payload;  serializeJson(result, payload);
   server.send(200, "application/json; charset=utf-8", payload);
 }
 
@@ -1310,7 +1332,16 @@ void setup() {
                              PRESENCE_POLL_MIN_S, PRESENCE_POLL_MAX_S) * 1000UL;
   manualState = prefs.getString("manual", "");
 
+  #if LED_OUTPUT_DISCRETE
+  pinMode(LED_GREEN_PIN, OUTPUT);
+  pinMode(LED_YELLOW_PIN, OUTPUT);
+  pinMode(LED_RED_PIN, OUTPUT);
+  digitalWrite(LED_GREEN_PIN, LOW);
+  digitalWrite(LED_YELLOW_PIN, LOW);
+  digitalWrite(LED_RED_PIN, LOW);
+  #else
   FastLED.addLeds<LED_CHIPSET, LED_PIN, GRB>(leds, LED_MAX_COUNT);
+  #endif
   brightnessPct = constrain(prefs.getUChar("bright", brightnessPct), 1, 100);
   FastLED.setBrightness((brightnessPct * 255 + 50) / 100);
   ledGeometry = (LedGeometry)constrain(prefs.getUChar("geometry", 0), 0, 2);
