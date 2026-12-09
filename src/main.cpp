@@ -29,6 +29,20 @@
 #define LED_CHIPSET WS2812B
 #endif
 
+// Backward-compatible defaults for existing local config.h files.
+#ifndef LED_OUTPUT_DISCRETE
+#define LED_OUTPUT_DISCRETE 0
+#endif
+#ifndef LED_GREEN_PIN
+#define LED_GREEN_PIN 25
+#endif
+#ifndef LED_YELLOW_PIN
+#define LED_YELLOW_PIN 26
+#endif
+#ifndef LED_RED_PIN
+#define LED_RED_PIN 27
+#endif
+
 #ifndef LED_MAX_COUNT
 #define LED_MAX_COUNT 300
 #endif
