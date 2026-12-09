@@ -74,7 +74,8 @@ The ESP32 connects to Wi-Fi, authenticates directly with Microsoft Entra ID, and
 - **Microsoft sign-in:** OAuth 2.0 Device Code Flow with a single-tenant Microsoft Entra application.
 - **Presence retrieval:** reads the signed-in user's status through Microsoft Graph `GET /v1.0/me/presence`.
 - **Automatic refresh:** stores the OAuth refresh token in ESP32 NVS and uses it to renew access tokens.
-- **Addressable LEDs:** drives WS2812B or SK6812 RGB LEDs through GPIO18 using FastLED behind a separate renderer.\n- **Configurable LED layouts:** strip, ring, or 2D matrix with serpentine or linear matrix wiring.\n- **Presence animations:** static, pulse, rainbow, wave, comet, rotation, and radar effects, rendered without blocking delays.
+- **Addressable LEDs:** drives WS2812B or SK6812 RGB LEDs through GPIO18 using FastLED behind a separate renderer.
+- **Selectable LED hardware:** choose WS2812B/SK6812 strip or three discrete traffic-light LEDs directly from the local web dashboard; the selection is stored in ESP32 NVS and restored after reboot.\n- **Configurable LED layouts:** strip, ring, or 2D matrix with serpentine or linear matrix wiring.\n- **Presence animations:** static, pulse, rainbow, wave, comet, rotation, and radar effects, rendered without blocking delays.
 - **Local control panel:** view connection and presence information, connect or disconnect Microsoft, and configure the device.
 - **Persistent settings:** LED count, brightness, polling interval, and manual LED state are saved in NVS.
 - **Build automation:** GitHub Actions builds versioned firmware, publishes releases, and generates OTA update metadata.
@@ -92,6 +93,7 @@ The local control panel supports LED count (1–300), brightness, polling interv
 | Firmware target | PlatformIO `esp32dev` |
 | LED type | WS2812B or SK6812 RGB addressable LEDs (3-channel) |
 | LED data pin | GPIO18 |
+| Discrete LED pins | GPIO25 green, GPIO26 yellow, GPIO27 red | Used when Mini semaforo is selected in web settings |
 | Default LED count | 8 |
 | Flash layout | Custom 4 MB partition table |
 | LED power | External regulated 5 V supply |
@@ -154,6 +156,8 @@ The diagnostic patterns are shown during boot and Wi-Fi provisioning, even when 
 7. In the local page, enter your organisation's **Directory (tenant) ID** and **Application (client) ID**, then select **Save Microsoft configuration**.
 8. Select **Connect Microsoft**, open the Microsoft device sign-in page, and enter the displayed code.
 9. After sign-in completes, the ESP32 begins polling Microsoft Graph and updates the LEDs.
+
+In **Illuminazione e dispositivo → Hardware LED**, select **Striscia WS2812B / SK6812** or **Mini semaforo · 3 LED singoli**, then save. The choice is stored in NVS and survives reboots. For the mini semaforo, connect the three LEDs to GPIO25/26/27 as described in [hardware/mini-semaforo/wiring.md](hardware/mini-semaforo/wiring.md). LED count, geometry, and animations apply only to addressable LEDs.
 
 The local page also provides controls for LED count, brightness, polling interval, manual LED state, Microsoft sign-out, and Wi-Fi reconfiguration.
 
