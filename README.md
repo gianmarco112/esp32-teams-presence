@@ -38,6 +38,7 @@ A standalone, Wi-Fi connected presence indicator powered by ESP32, Microsoft Gra
 - [Overview](#overview)
 - [Features](#features)
 - [Hardware](#hardware)
+  - [Three individual LEDs (mini traffic light)](#alternative-wiring-three-individual-leds-mini-traffic-light)
 - [LED status mapping](#led-status-mapping)
 - [First-time setup](#first-time-setup)
 - [Microsoft Entra ID configuration](#microsoft-entra-id-configuration)
@@ -75,7 +76,9 @@ The ESP32 connects to Wi-Fi, authenticates directly with Microsoft Entra ID, and
 - **Presence retrieval:** reads the signed-in user's status through Microsoft Graph `GET /v1.0/me/presence`.
 - **Automatic refresh:** stores the OAuth refresh token in ESP32 NVS and uses it to renew access tokens.
 - **Addressable LEDs:** drives WS2812B or SK6812 RGB LEDs through GPIO18 using FastLED behind a separate renderer.
-- **Selectable LED hardware:** choose WS2812B/SK6812 strip or three discrete traffic-light LEDs directly from the local web dashboard; the selection is stored in ESP32 NVS and restored after reboot.\n- **Configurable LED layouts:** strip, ring, or 2D matrix with serpentine or linear matrix wiring.\n- **Presence animations:** static, pulse, rainbow, wave, comet, rotation, and radar effects, rendered without blocking delays.
+- **Selectable LED hardware:** choose WS2812B/SK6812 strip or three discrete traffic-light LEDs directly from the local web dashboard; the selection is stored in ESP32 NVS and restored after reboot.
+- **Configurable LED layouts:** strip, ring, or 2D matrix with serpentine or linear matrix wiring.
+- **Presence animations:** static, pulse, rainbow, wave, comet, rotation, and radar effects, rendered without blocking delays.
 - **Local control panel:** view connection and presence information, connect or disconnect Microsoft, and configure the device.
 - **Persistent settings:** LED count, brightness, polling interval, and manual LED state are saved in NVS.
 - **Build automation:** GitHub Actions builds versioned firmware, publishes releases, and generates OTA update metadata.
@@ -93,7 +96,7 @@ The local control panel supports LED count (1–300), brightness, polling interv
 | Firmware target | PlatformIO `esp32dev` |
 | LED type | WS2812B or SK6812 RGB addressable LEDs (3-channel) |
 | LED data pin | GPIO18 |
-| Discrete LED pins | GPIO25 green, GPIO26 yellow, GPIO27 red | Used when Mini semaforo is selected in web settings |
+| Discrete LED pins | GPIO25 green, GPIO26 yellow, GPIO27 red (Mini semaforo mode) |
 | Default LED count | 8 |
 | Flash layout | Custom 4 MB partition table |
 | LED power | External regulated 5 V supply |
@@ -121,6 +124,39 @@ The custom partition table in `partitions.csv` requires an ESP32 board with **at
 - Do not connect USB and an external 5 V source to the board simultaneously unless the board's power-path design is understood.
 
 See [docs/wiring.md](docs/wiring.md) for the wiring reference.
+
+### Alternative wiring: three individual LEDs (mini traffic light)
+
+If you have three ordinary two-pin LEDs instead of an addressable strip, you can connect them directly to the ESP32 DevKit using one current-limiting resistor per LED.
+
+**Components:** one green LED, one yellow LED, one red LED, three 330 Ω resistors (220–330 Ω for typical low-current LEDs), jumper wires and optionally a breadboard.
+
+| ESP32 pin | Connection | Teams status |
+|---|---|---|
+| GPIO25 | Resistor → green LED anode (+) | Available |
+| GPIO26 | Resistor → yellow LED anode (+) | Away / Be Right Back |
+| GPIO27 | Resistor → red LED anode (+) | Busy / Do Not Disturb |
+| GND | All three LED cathodes (−) | Common ground |
+
+```text
+ESP32 DevKit
+GPIO25 ──[330 Ω]── A Green  K ──┐
+GPIO26 ──[330 Ω]── A Yellow K ──┤
+GPIO27 ──[330 Ω]── A Red    K ──┤
+GND    ─────────────────────────┘
+
+A = anode (+)   K = cathode (−)
+```
+
+1. Disconnect USB/power before wiring.
+2. Identify each LED's anode (usually the longer leg) and cathode (usually the shorter leg, next to the flat edge of the housing).
+3. Connect each GPIO to its own resistor and then to the corresponding LED anode. Connect all three cathodes to ESP32 GND.
+4. Power the ESP32 via USB. No external 5 V LED supply is required for these low-current LEDs; GPIO18 is unused in this mode.
+5. Open the ESP32 local dashboard, select **Illuminazione e dispositivo → Hardware LED → Mini semaforo · 3 LED singoli**, and save. This setting persists after reboot; no recompilation is needed with firmware supporting this option.
+
+**Important:** ESP32 GPIO outputs operate at 3.3 V. Never connect an LED without its own series resistor, apply 5 V to a GPIO, or use high-power LEDs directly. Use ordinary low-current LEDs suitable for 3.3 V operation. The three-LED mode uses fixed colours rather than addressable-strip animations; all LEDs are off when offline. Diagnostic indications are simplified.
+
+See also the [mini traffic light wiring reference](hardware/mini-semaforo/wiring.md).
 
 ## LED status mapping
 
